@@ -1,0 +1,58 @@
+groups:
+  - name: infrastructure-alerts
+    interval: 15s
+    rules:
+
+      - alert: HighCPUUtilization
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle",job="node-exporter"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU utilization"
+          description: "CPU utilization on {{ $labels.instance }} is above 80%."
+
+      - alert: CriticalCPUUtilization
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle",job="node-exporter"}[5m])) * 100) > 95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical CPU utilization"
+          description: "CPU utilization on {{ $labels.instance }} is above 95%."
+
+      - alert: HighMemoryUtilization
+        expr: 100 * (1 - (node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"})) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory utilization"
+          description: "Memory utilization on {{ $labels.instance }} is above 85%."
+
+      - alert: HighDiskUtilization
+        expr: 100 * (1 - (node_filesystem_avail_bytes{job="node-exporter",mountpoint="/"} / node_filesystem_size_bytes{job="node-exporter",mountpoint="/"})) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High disk utilization"
+          description: "Root filesystem utilization on {{ $labels.instance }} is above 85%."
+
+      - alert: CriticalDiskUtilization
+        expr: 100 * (1 - (node_filesystem_avail_bytes{job="node-exporter",mountpoint="/"} / node_filesystem_size_bytes{job="node-exporter",mountpoint="/"})) > 95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical disk utilization"
+          description: "Root filesystem utilization on {{ $labels.instance }} is above 95%."
+
+      - alert: NodeExporterDown
+        expr: up{job="node-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node Exporter unavailable"
+          description: "Prometheus cannot scrape Node Exporter at {{ $labels.instance }}."

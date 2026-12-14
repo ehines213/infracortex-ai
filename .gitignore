@@ -1,0 +1,60 @@
+
+# Credentials and secrets
+secrets/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.ssh/
+llama_api_key
+webhook_token
+
+# Operational databases
+incident-data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Backup and temporary files
+*.bak
+*.backup
+*.swp
+*.tmp
+*~
+
+# Logs
+*.log
+logs/
+
+# AI model files
+*.gguf
+models/
+
+# Archives
+*.tar
+*.tar.gz
+*.zip
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+

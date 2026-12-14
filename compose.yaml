@@ -1,0 +1,130 @@
+services:
+  ai-metrics-exporter:
+    build: ./webhook-receiver
+    container_name: ai-metrics-exporter
+    command: ["python", "-u", "ai_metrics.py"]
+    restart: unless-stopped
+    depends_on:
+      ai-worker:
+        condition: service_healthy
+    read_only: true
+    expose:
+      - "9101"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ./incident-data:/data:ro
+  ai-worker:
+    build: ./webhook-receiver
+    container_name: ai-worker
+    command: ["python", "-u", "ai_worker.py"]
+    restart: unless-stopped
+    network_mode: none
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sqlite3;
+          c = sqlite3.connect('file:/data/incidents.db?mode=ro', uri=True);
+          c.execute('SELECT id FROM incidents LIMIT 0');
+          c.execute('SELECT id FROM ai_reports LIMIT 0');
+          c.execute('SELECT incident_id FROM ai_rejections LIMIT 0');
+          c.close()
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    secrets:
+      - llama_api_key
+    volumes:
+      - ./incident-data:/data
+      - /var/lib/llama-tunnel:/llama-tunnel:ro
+  prometheus:
+    image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    container_name: prometheus
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+      - "--storage.tsdb.retention.size=2GB"
+
+
+  grafana:
+    image: grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - "--path.rootfs=/host"
+      - "--web.listen-address=172.17.0.1:9100"
+    volumes:
+      - /:/host:ro,rslave
+
+  alertmanager:
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    container_name: alertmanager
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+      - "--cluster.listen-address="
+
+    secrets:
+      - webhook_token
+
+  webhook-receiver:
+    build:
+      context: ./webhook-receiver
+    container_name: webhook-receiver
+    restart: unless-stopped
+    expose:
+      - "5000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    secrets:
+      - webhook_token
+    volumes:
+      - ./incident-data:/data
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
+
+secrets:
+  webhook_token:
+    file: ./secrets/webhook_token
+  llama_api_key:
+    file: ./secrets/llama_api_key
